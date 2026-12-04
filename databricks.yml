@@ -1,0 +1,59 @@
+bundle:
+  name: lakehouse_fiscal_bcb
+
+targets:
+  dev:
+    mode: development
+    default: true
+
+resources:
+  jobs:
+    pipeline_lakehouse_fiscal:
+      name: "Pipeline Lakehouse Fiscal BCB"
+      max_concurrent_runs: 1
+
+      parameters:
+        - name: ano
+          default: "todos"
+        - name: extrair
+          default: "sim"
+
+      tasks:
+        - task_key: bronze_divida_pib
+          notebook_task:
+            notebook_path: ./01_bronze_ingestao.ipynb
+            base_parameters:
+              serie: "13762"
+              ano: "{{job.parameters.ano}}"
+              extrair: "{{job.parameters.extrair}}"
+
+        - task_key: bronze_ipca
+          notebook_task:
+            notebook_path: ./01_bronze_ingestao.ipynb
+            base_parameters:
+              serie: "433"
+              ano: "{{job.parameters.ano}}"
+              extrair: "{{job.parameters.extrair}}"
+
+        - task_key: silver_divida_pib
+          depends_on:
+            - task_key: bronze_divida_pib
+          notebook_task:
+            notebook_path: ./02_silver_transformacao.ipynb
+            base_parameters:
+              serie: "13762"
+
+        - task_key: silver_ipca
+          depends_on:
+            - task_key: bronze_ipca
+            - task_key: silver_divida_pib
+          notebook_task:
+            notebook_path: ./02_silver_transformacao.ipynb
+            base_parameters:
+              serie: "433"
+
+        - task_key: gold_analitico
+          depends_on:
+            - task_key: silver_ipca
+          notebook_task:
+            notebook_path: ./03_gold_analitico.ipynb
