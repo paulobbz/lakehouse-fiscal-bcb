@@ -4,11 +4,19 @@ Pipeline de Engenharia de Dados ponta a ponta construído no **Databricks** util
 
 ---
 
+## 0. Pergunta de Negócio
+> **Como evoluiu a Dívida Bruta do Governo Geral (% do PIB) entre 2006 e hoje, e como ela se relaciona com a inflação (IPCA) no mesmo período?**
+>
+> Duas tabelas Gold respondem a essa pergunta: `divida_bruta_anual` — a trajetória anual da dívida (média, mínima, máxima, fechamento e variação em p.p.) — e `cruzamento_divida_ipca_mensal` — o cruzamento mensal dívida × IPCA, com inflação acumulada em 12 meses (juros compostos) e o enquadramento frente à banda da meta de inflação (1,5% a 4,5%).
+
+---
+
 ## 1. Fonte de Dados e Escopo
 Os dados são extraídos diretamente da API pública do **Sistema Gerenciador de Séries Temporais (SGS) do Banco Central do Brasil** (sem necessidade de autenticação/chave):
 * **Endpoint base:** `https://api.bcb.gov.br/dados/serie/bcdata.sgs.{serie}/dados?formato=json`
 * **Série `13762`:** Dívida Bruta do Governo Geral (% PIB) — Metodologia utilizada a partir de 2008 (periodicidade mensal).
 * **Série `433`:** Índice Nacional de Preços ao Consumidor Amplo — IPCA (variação percentual mensal).
+* **Autenticação:** nenhuma — a API é 100% pública, sem chave ou token. Portanto não existe segredo a proteger: nenhuma chave no repositório ou no histórico do git.
 
 ---
 
@@ -39,7 +47,7 @@ Camada GOLD (divida_bruta_anual / cruzamento_divida_ipca_mensal)
 | Camada | Tabela(s) | Grão (Granularidade) | Chave Natural / Estratégia de Escrita |
 | :--- | :--- | :--- | :--- |
 | **Bronze** | `bcb_sgs_serie_13762`<br>`bcb_sgs_serie_433` | 1 registro bruto por observação divulgada na API | Ingestão incremental via **Auto Loader** (`cloudFiles`) com `.trigger(availableNow=True)` e checkpoint isolado por série. |
-| **Silver** | `indicadores_economicos` | 1 registro único por `(codigo_serie, data_referencia)` | **`MERGE INTO`** idempotente. Como o BCB realiza revisões retroativas na Dívida Bruta/PIB, o `MERGE` atualiza registros existentes apenas quando há alteração de valor ou status (`target.valor <> source.valor`). |
+| **Silver** | `indicadores_economicos` | 1 registro único por `(codigo_serie, data_referencia)` | **`MERGE INTO`** idempotente. Como o BCB realiza revisões retroativas na Dívida Bruta/PIB, o `MERGE` atualiza registros existentes apenas quando há alteração de valor ou status (`target.valor <> source.valor`). O notebook executa o `MERGE` duas vezes seguidas e **falha se a segunda execução mexer em qualquer linha** — a prova de idempotência (0 linhas) sai impressa na saída. |
 | **Gold 1** | `divida_bruta_anual` | 1 registro por `ano` | `CREATE OR REPLACE TABLE` consolidando média, mínima, máxima, fechamento anual e variação em p.p. |
 | **Gold 2** | `cruzamento_divida_ipca_mensal` | 1 registro por `data_referencia` (mês/ano) | `CREATE OR REPLACE TABLE` cruzando Dívida Bruta (% PIB), IPCA mensal e IPCA acumulado em 12 meses (juros compostos). |
 
