@@ -55,6 +55,8 @@ Camada GOLD (divida_bruta_anual / cruzamento_divida_ipca_mensal)
 
 ## 4. Dashboard (AI/BI)
 
+**[Clique aqui para abrir o dashboard publicado (gráficos renderizados)](https://dbc-bdc8717d-0227.cloud.databricks.com/dashboardsv3/01f1ef8dcee11851a857ddb452033d73?o=7474650799964362)** — ou abra o arquivo `Relatorio Fiscal BCB.lvdash.json` (a definição versionada do dashboard) direto no Databricks.
+
 O arquivo **`Relatorio Fiscal BCB.lvdash.json`** (neste repositório) é um dashboard AI/BI versionado junto com o pipeline, com:
 
 * **4 KPIs:** Dívida Bruta (% PIB) no último fechamento, variação anual (p.p.), IPCA acumulado em 12 meses e meses com IPCA-12m acima do teto da meta;
@@ -78,7 +80,7 @@ Os datasets do dashboard são *metric views* locais sobre as tabelas Gold e Silv
 
 ---
 
-## 4. Regras de Data Quality (Camada Silver)
+## 5. Regras de Data Quality (Camada Silver)
 Antes da carga na Silver, todos os registros passam por 3 validações automatizadas:
 1. **Integridade de Chave e Valor (Crítica):** `codigo_serie`, `data_referencia` e `valor` não podem ser nulos. *Ação:* Descarte do registro inválido.
 2. **Janela Temporal Válida (Crítica):** `data_referencia` deve estar entre `1990-01-01` e a data corrente. *Ação:* Descarte do registro fora do intervalo.
@@ -86,7 +88,7 @@ Antes da carga na Silver, todos os registros passam por 3 validações automatiz
 
 ---
 
-## 5. Orquestração via Asset Bundle (`databricks.yml`)
+## 6. Orquestração via Asset Bundle (`databricks.yml`)
 * **Execução Paralela na Bronze:** `bronze_divida_pib` e `bronze_ipca` executam simultaneamente em pastas e checkpoints isolados.
 * **Execução Sequencial na Silver:** `silver_ipca` depende de `silver_divida_pib` (`depends_on`) para evitar conflitos de escrita concorrente (`ConcurrentAppendException`) na tabela Delta compartilhada.
 * **Parâmetros Globais do Job:** `ano` (`"todos"` para carga histórica em janelas de até 10 anos ou `"2026"` para carga corrente) e `extrair` (`"sim"` / `"nao"`).
