@@ -51,6 +51,22 @@ Camada GOLD (divida_bruta_anual / cruzamento_divida_ipca_mensal)
 | **Gold 1** | `divida_bruta_anual` | 1 registro por `ano` | `CREATE OR REPLACE TABLE` consolidando média, mínima, máxima, fechamento anual e variação em p.p. |
 | **Gold 2** | `cruzamento_divida_ipca_mensal` | 1 registro por `data_referencia` (mês/ano) | `CREATE OR REPLACE TABLE` cruzando Dívida Bruta (% PIB), IPCA mensal e IPCA acumulado em 12 meses (juros compostos). |
 
+---
+
+## 4. Dashboard (AI/BI)
+
+O arquivo **`Relatorio Fiscal BCB.lvdash.json`** (neste repositório) é um dashboard AI/BI versionado junto com o pipeline, com:
+
+* **4 KPIs:** Dívida Bruta (% PIB) no último fechamento, variação anual (p.p.), IPCA acumulado em 12 meses e meses com IPCA-12m acima do teto da meta;
+* **Gráfico 1:** evolução anual da Dívida Bruta (% PIB) — fechamento e média do ano (2006–hoje);
+* **Gráfico 2:** IPCA por ano — acumulado no ano e média mensal;
+* **Gráfico 3:** variação anual do fechamento da dívida (p.p.);
+* **Gráfico 4:** cruzamento mensal Dívida (% PIB) × IPCA-12m em eixo duplo;
+* **Gráfico 5:** meses por enquadramento na banda da meta de inflação (1,5%–4,5%);
+* **Tabela:** resumo anual completo (fechamento, média, mínima, máxima, variação, meses apurados).
+
+Os datasets do dashboard são *metric views* locais sobre as tabelas Gold e Silver — nenhuma tabela de dados é alterada para servir o dashboard. Para usá-lo: importe o arquivo em **Dashboards → Create dashboard → Upload file**, ou abra-o direto do workspace.
+
 ### Recursos de Governança na Silver
 * **Contrato explícito:** Schema tipado (`DATE`, `DECIMAL(12,4)`, `TIMESTAMP` padronizado em **UTC**), `PRIMARY KEY` informativa (`NOT ENFORCED`) e `COMMENT` em todas as colunas.
 * **Auditoria:** `delta.enableChangeDataFeed = true` habilitado para rastreamento de alterações históricas.

@@ -1,0 +1,821 @@
+{
+  "datasets": [
+    {
+      "name": "kpis",
+      "displayName": "KPIs Atuais",
+      "queryLines": [
+        "SELECT\n",
+        "  (SELECT fechamento_anual_pct_pib FROM lakehouse_fiscal.gold.divida_bruta_anual ORDER BY ano DESC LIMIT 1) AS divida_fechamento_atual,\n",
+        "  (SELECT variacao_anual_pp FROM lakehouse_fiscal.gold.divida_bruta_anual ORDER BY ano DESC LIMIT 1) AS divida_variacao_atual,\n",
+        "  (SELECT ipca_acumulado_12m_pct FROM lakehouse_fiscal.gold.cruzamento_divida_ipca_mensal WHERE ipca_acumulado_12m_pct IS NOT NULL ORDER BY data_referencia DESC LIMIT 1) AS ipca_12m_atual,\n",
+        "  (SELECT COUNT(*) FROM lakehouse_fiscal.gold.cruzamento_divida_ipca_mensal WHERE enquadramento_meta_inflacao LIKE 'Acima do Teto%') AS meses_acima_teto"
+      ]
+    },
+    {
+      "name": "divida_anual",
+      "displayName": "Dívida Bruta Anual (Gold)",
+      "config": {
+        "version": "1.1",
+        "source": "lakehouse_fiscal.gold.divida_bruta_anual",
+        "dimensions": [
+          {
+            "name": "Ano",
+            "expr": "ano"
+          }
+        ],
+        "measures": [
+          {
+            "name": "Fechamento",
+            "expr": "MAX(fechamento_anual_pct_pib)"
+          },
+          {
+            "name": "Media Anual",
+            "expr": "MAX(media_anual_pct_pib)"
+          },
+          {
+            "name": "Minima Anual",
+            "expr": "MAX(minima_anual_pct_pib)"
+          },
+          {
+            "name": "Maxima Anual",
+            "expr": "MAX(maxima_anual_pct_pib)"
+          },
+          {
+            "name": "Variacao pp",
+            "expr": "MAX(variacao_anual_pp)"
+          },
+          {
+            "name": "Meses Apurados",
+            "expr": "MAX(qtd_meses_apurados)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ipca_anual",
+      "displayName": "IPCA por Ano (Silver)",
+      "config": {
+        "source": "lakehouse_fiscal.silver.indicadores_economicos",
+        "measures": [
+          {
+            "name": "IPCA Medio Mensal",
+            "expr": "AVG(valor)"
+          },
+          {
+            "name": "IPCA Acumulado no Ano",
+            "expr": "SUM(valor)"
+          },
+          {
+            "name": "Meses",
+            "expr": "COUNT(*)"
+          }
+        ],
+        "filter": "codigo_serie = '433'",
+        "version": "1.1",
+        "dimensions": [
+          {
+            "name": "Ano",
+            "expr": "ano"
+          }
+        ]
+      }
+    },
+    {
+      "name": "cruzamento_mensal",
+      "displayName": "Cruzamento Mensal Dívida × IPCA (Gold)",
+      "config": {
+        "version": "1.1",
+        "source": "lakehouse_fiscal.gold.cruzamento_divida_ipca_mensal",
+        "dimensions": [
+          {
+            "name": "Data",
+            "expr": "data_referencia"
+          },
+          {
+            "name": "Ano",
+            "expr": "ano"
+          },
+          {
+            "name": "Mes",
+            "expr": "mes"
+          },
+          {
+            "name": "Enquadramento",
+            "expr": "enquadramento_meta_inflacao"
+          }
+        ],
+        "measures": [
+          {
+            "name": "Divida PIB",
+            "expr": "AVG(divida_bruta_pct_pib)"
+          },
+          {
+            "name": "IPCA 12m",
+            "expr": "AVG(ipca_acumulado_12m_pct)"
+          },
+          {
+            "name": "Meses",
+            "expr": "COUNT(*)"
+          }
+        ]
+      }
+    }
+  ],
+  "pages": [
+    {
+      "name": "visao_geral",
+      "displayName": "Visão Geral",
+      "layout": [
+        {
+          "widget": {
+            "name": "sobre",
+            "multilineTextboxSpec": {
+              "lines": [
+                "Relatório Fiscal BCB — Dívida Bruta do Governo Geral (% do PIB, série SGS 13762) e IPCA (série SGS 433), fonte: API pública do Banco Central do Brasil.Pergunta de negócio: como evoluiu a dívida bruta (% PIB) desde 2006 e como ela se relaciona com a inflação? Dados servidos pelas camadas Bronze → Silver → Gold do catálogo lakehouse_fiscal."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_divida",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "kpis",
+                  "fields": [
+                    {
+                      "name": "valor",
+                      "expression": "`divida_fechamento_atual`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Dívida Bruta (% PIB) — último fechamento",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "valor",
+                  "displayName": "Dívida % PIB",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_variacao",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "kpis",
+                  "fields": [
+                    {
+                      "name": "valor",
+                      "expression": "`divida_variacao_atual`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Variação anual da dívida (p.p.) — último ano",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "valor",
+                  "displayName": "Variação (p.p.)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_ipca12m",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "kpis",
+                  "fields": [
+                    {
+                      "name": "valor",
+                      "expression": "`ipca_12m_atual`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "IPCA acumulado em 12 meses (%) — mais recente",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "valor",
+                  "displayName": "IPCA 12m %",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_acima_teto",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "kpis",
+                  "fields": [
+                    {
+                      "name": "valor",
+                      "expression": "`meses_acima_teto`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Meses com IPCA 12m acima do teto da meta (4,5%)",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "valor",
+                  "displayName": "Meses",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "linha_divida_anual",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "divida_anual",
+                  "fields": [
+                    {
+                      "name": "ano",
+                      "expression": "`Ano`"
+                    },
+                    {
+                      "name": "fechamento",
+                      "expression": "MEASURE(`Fechamento`)"
+                    },
+                    {
+                      "name": "media",
+                      "expression": "MEASURE(`Media Anual`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "frame": {
+                "title": "Dívida Bruta do Governo Geral (% PIB) por ano",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "ano",
+                  "displayName": "Ano",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "primary": {
+                    "scale": {
+                      "type": "quantitative"
+                    },
+                    "fields": [
+                      {
+                        "fieldName": "fechamento",
+                        "displayName": "Fechamento do ano (% PIB)"
+                      }
+                    ]
+                  },
+                  "secondary": {
+                    "scale": {
+                      "type": "quantitative"
+                    },
+                    "fields": [
+                      {
+                        "fieldName": "media",
+                        "displayName": "Média do ano (% PIB)"
+                      }
+                    ]
+                  }
+                }
+              },
+              "mark": {
+                "colors": [
+                  "#1F4E79",
+                  "#7FB3D5"
+                ]
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "linha_ipca_anual",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "ipca_anual",
+                  "fields": [
+                    {
+                      "name": "ano",
+                      "expression": "`Ano`"
+                    },
+                    {
+                      "name": "medio",
+                      "expression": "MEASURE(`IPCA Medio Mensal`)"
+                    },
+                    {
+                      "name": "acumulado",
+                      "expression": "MEASURE(`IPCA Acumulado no Ano`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "frame": {
+                "title": "IPCA por ano — média mensal e acumulado no ano (%)",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "ano",
+                  "displayName": "Ano",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "primary": {
+                    "scale": {
+                      "type": "quantitative"
+                    },
+                    "fields": [
+                      {
+                        "fieldName": "acumulado",
+                        "displayName": "IPCA acumulado no ano (%)"
+                      }
+                    ]
+                  },
+                  "secondary": {
+                    "scale": {
+                      "type": "quantitative"
+                    },
+                    "fields": [
+                      {
+                        "fieldName": "medio",
+                        "displayName": "IPCA médio mensal (%)"
+                      }
+                    ]
+                  }
+                }
+              },
+              "mark": {
+                "colors": [
+                  "#C0392B",
+                  "#E59866"
+                ]
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 5,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "barra_variacao",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "divida_anual",
+                  "fields": [
+                    {
+                      "name": "ano",
+                      "expression": "`Ano`"
+                    },
+                    {
+                      "name": "variacao",
+                      "expression": "MEASURE(`Variacao pp`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Variação anual do fechamento da dívida (p.p.)",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "ano",
+                  "displayName": "Ano",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "variacao",
+                  "displayName": "Variação (p.p.)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "linha_dual",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "cruzamento_mensal",
+                  "fields": [
+                    {
+                      "name": "data",
+                      "expression": "`Data`"
+                    },
+                    {
+                      "name": "divida",
+                      "expression": "MEASURE(`Divida PIB`)"
+                    },
+                    {
+                      "name": "ipca12",
+                      "expression": "MEASURE(`IPCA 12m`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "frame": {
+                "title": "Dívida (% PIB) × IPCA acumulado 12m — mensal",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "data",
+                  "displayName": "Mês",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "primary": {
+                    "scale": {
+                      "type": "quantitative"
+                    },
+                    "fields": [
+                      {
+                        "fieldName": "divida",
+                        "displayName": "Dívida (% PIB)"
+                      }
+                    ]
+                  },
+                  "secondary": {
+                    "scale": {
+                      "type": "quantitative"
+                    },
+                    "fields": [
+                      {
+                        "fieldName": "ipca12",
+                        "displayName": "IPCA 12m (%)"
+                      }
+                    ]
+                  }
+                }
+              },
+              "mark": {
+                "colors": [
+                  "#1F4E79",
+                  "#C0392B"
+                ]
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 11,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "barra_enquadramento",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "cruzamento_mensal",
+                  "fields": [
+                    {
+                      "name": "enquadramento",
+                      "expression": "`Enquadramento`"
+                    },
+                    {
+                      "name": "meses",
+                      "expression": "MEASURE(`Meses`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Meses por enquadramento na meta de inflação (1,5%–4,5%)",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "enquadramento",
+                  "displayName": "Enquadramento",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "measure-reversed",
+                      "measure": {
+                        "fieldName": "meses"
+                      }
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "meses",
+                  "displayName": "Meses",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 16,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "tabela_resumo",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "divida_anual",
+                  "fields": [
+                    {
+                      "name": "ano",
+                      "expression": "`Ano`"
+                    },
+                    {
+                      "name": "fechamento",
+                      "expression": "MEASURE(`Fechamento`)"
+                    },
+                    {
+                      "name": "media",
+                      "expression": "MEASURE(`Media Anual`)"
+                    },
+                    {
+                      "name": "minima",
+                      "expression": "MEASURE(`Minima Anual`)"
+                    },
+                    {
+                      "name": "maxima",
+                      "expression": "MEASURE(`Maxima Anual`)"
+                    },
+                    {
+                      "name": "variacao",
+                      "expression": "MEASURE(`Variacao pp`)"
+                    },
+                    {
+                      "name": "meses",
+                      "expression": "MEASURE(`Meses Apurados`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "frame": {
+                "title": "Resumo anual — Dívida Bruta (% PIB)",
+                "showTitle": true
+              },
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "ano",
+                    "displayName": "Ano"
+                  },
+                  {
+                    "fieldName": "fechamento",
+                    "displayName": "Fechamento (% PIB)"
+                  },
+                  {
+                    "fieldName": "media",
+                    "displayName": "Média (% PIB)"
+                  },
+                  {
+                    "fieldName": "minima",
+                    "displayName": "Mínima (% PIB)"
+                  },
+                  {
+                    "fieldName": "maxima",
+                    "displayName": "Máxima (% PIB)"
+                  },
+                  {
+                    "fieldName": "variacao",
+                    "displayName": "Variação (p.p.)"
+                  },
+                  {
+                    "fieldName": "meses",
+                    "displayName": "Meses apurados"
+                  }
+                ]
+              },
+              "displayRowNumbers": false,
+              "rowsPerPage": 25,
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 16,
+            "width": 6,
+            "height": 5
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    }
+  ]
+}
